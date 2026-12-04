@@ -5,6 +5,7 @@
     "moduleResolution": "bundler",
     "target": "ES2022",
     "types": ["bun"],
+    "resolveJsonModule": true,
     "noEmit": true
   }
 }
