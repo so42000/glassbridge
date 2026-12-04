@@ -3,3 +3,4 @@ ios/*.xcodeproj
 ios/build/
 *.ipa
 .DS_Store
+.build/
