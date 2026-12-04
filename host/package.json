@@ -1,0 +1,28 @@
+{
+  "name": "glassbridge-host",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "bun": ">=1.3.0"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "bun test",
+    "pair": "bun src/cli.ts pair",
+    "devices": "bun src/cli.ts devices",
+    "revoke": "bun src/cli.ts revoke",
+    "register": "bun src/cli.ts register",
+    "doctor": "bun src/cli.ts doctor",
+    "fakephone": "bun src/fakephone.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "qrcode-generator": "2.0.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "6.0.3"
+  }
+}
