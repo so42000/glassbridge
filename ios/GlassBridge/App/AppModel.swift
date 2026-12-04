@@ -5,6 +5,7 @@ import Observation
 
 struct TranscriptEntry: Identifiable, Equatable, Sendable {
     enum Speaker: Sendable {
+        case user
         case computer
         case error
     }
@@ -18,15 +19,16 @@ struct TranscriptEntry: Identifiable, Equatable, Sendable {
 final class AppModel {
     private(set) var pairedHost: PairedHost?
     private(set) var pendingPairing: PairingInfo?
-    private(set) var transcript: [TranscriptEntry] = []
     private(set) var errorMessage: String?
     let wearablesError: String?
-    let bridge = BridgeClient()
-
-    private static let transcriptLimit = 50
+    let bridge: BridgeClient
+    let assistant: AssistantCoordinator
 
     init(wearablesError: String?) {
         self.wearablesError = wearablesError
+        let bridge = BridgeClient()
+        self.bridge = bridge
+        assistant = AssistantCoordinator(bridge: bridge)
         do {
             pairedHost = try HostStore.load()
         } catch {
@@ -89,17 +91,10 @@ final class AppModel {
     }
 
     private func handle(_ message: InboundMessage) {
-        switch message {
-        case .welcome(let computerName):
+        if case .welcome(let computerName) = message {
             rememberComputerName(computerName)
-        case .reply(_, let text):
-            append(TranscriptEntry(speaker: .computer, text: text))
-        case .error(let text):
-            append(TranscriptEntry(speaker: .error, text: text))
-        case .ack, .permissionRequest, .action:
-            // Handled by the assistant coordinator in later tasks.
-            break
         }
+        assistant.receive(message)
     }
 
     private func rememberComputerName(_ name: String) {
@@ -110,13 +105,6 @@ final class AppModel {
             pairedHost = host
         } catch {
             errorMessage = "Could not save the computer name: \(error)"
-        }
-    }
-
-    private func append(_ entry: TranscriptEntry) {
-        transcript.append(entry)
-        if transcript.count > Self.transcriptLimit {
-            transcript.removeFirst(transcript.count - Self.transcriptLimit)
         }
     }
 }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     let model: AppModel
+    @State private var showOnboarding = !UserDefaults.standard.bool(forKey: "onboarded")
 
     var body: some View {
         NavigationStack {
@@ -10,22 +11,38 @@ struct ContentView: View {
                     LabeledContent("Glasses", value: model.wearablesError ?? "Not connected")
                     LabeledContent("Computer", value: computerStatus)
                 }
+                Section("Assistant") {
+                    Toggle("Assistant", isOn: Binding(
+                        get: { model.assistant.isEnabled },
+                        set: { model.assistant.setEnabled($0) }
+                    ))
+                    Button("Talk") {
+                        model.assistant.trigger()
+                    }
+                    .disabled(!model.assistant.isEnabled)
+                }
                 if let errorMessage = model.errorMessage {
                     Section {
                         Text(errorMessage).foregroundStyle(.red)
                     }
                 }
                 Section("Transcript") {
-                    if model.transcript.isEmpty {
+                    if model.assistant.transcript.isEmpty {
                         Text("No messages yet").foregroundStyle(.secondary)
                     }
-                    ForEach(model.transcript) { entry in
+                    ForEach(model.assistant.transcript) { entry in
                         Text(entry.text)
                             .foregroundStyle(entry.speaker == .error ? Color.red : Color.primary)
                     }
                 }
             }
             .navigationTitle("GlassBridge")
+            .sheet(isPresented: $showOnboarding) {
+                OnboardingView {
+                    UserDefaults.standard.set(true, forKey: "onboarded")
+                    showOnboarding = false
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
