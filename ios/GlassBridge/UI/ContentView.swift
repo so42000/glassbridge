@@ -14,7 +14,7 @@ struct ContentView: View {
                 Section("Assistant") {
                     Toggle("Assistant", isOn: Binding(
                         get: { model.assistant.isEnabled },
-                        set: { model.assistant.setEnabled($0) }
+                        set: { model.setAssistantEnabled($0) }
                     ))
                     Button("Talk") {
                         model.assistant.trigger()

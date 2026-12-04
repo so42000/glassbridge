@@ -25,6 +25,20 @@ struct SettingsView: View {
             Section {
                 Toggle("Allow Apple server speech recognition", isOn: $allowServerSpeech)
             }
+            Section("Glasses") {
+                LabeledContent("Registration", value: model.glasses.registration)
+                LabeledContent("Session", value: model.glasses.sessionState)
+                LabeledContent("Input", value: inputLabel)
+                if model.glasses.inputMode == .pauseFallback {
+                    Text("Glasses double-tap isn't available; single-tap the glasses to talk.")
+                }
+                if let notice = model.glasses.notice {
+                    Text(notice).foregroundStyle(.red)
+                }
+                Button("Register glasses") { model.glasses.register() }
+                Button("Unregister glasses", role: .destructive) { model.glasses.unregister() }
+                Button("Reconnect glasses") { model.glasses.reconnect() }
+            }
             if let errorText {
                 Section {
                     Text(errorText).foregroundStyle(.red)
@@ -34,6 +48,14 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .onAppear {
             addressText = model.pairedHost?.addresses.joined(separator: ", ") ?? ""
+        }
+    }
+
+    private var inputLabel: String {
+        switch model.glasses.inputMode {
+        case .inputs: "Double-tap"
+        case .pauseFallback: "Single-tap fallback"
+        case .unavailable: "Unavailable"
         }
     }
 

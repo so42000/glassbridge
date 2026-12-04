@@ -37,7 +37,16 @@ final class AssistantCoordinator {
     }
 
     func trigger() {
+        // A notice may still be speaking; stop it before the listen starts.
+        tts.stop()
         feed(.trigger)
+    }
+
+    /// Speaks a status notice while idle; the speech-finished path then re-arms audio.
+    func speakNotice(_ text: String) {
+        guard isEnabled, case .idle = state.mode else { return }
+        attempt { try audio.set(.speaking) }
+        tts.speak(text)
     }
 
     /// Applies one inbound bridge message to the assistant.

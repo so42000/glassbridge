@@ -23,12 +23,19 @@ final class AppModel {
     let wearablesError: String?
     let bridge: BridgeClient
     let assistant: AssistantCoordinator
+    let glasses: GlassesController
 
     init(wearablesError: String?) {
         self.wearablesError = wearablesError
         let bridge = BridgeClient()
         self.bridge = bridge
-        assistant = AssistantCoordinator(bridge: bridge)
+        let assistant = AssistantCoordinator(bridge: bridge)
+        self.assistant = assistant
+        glasses = GlassesController(
+            isConfigured: wearablesError == nil,
+            onTrigger: { assistant.trigger() },
+            onNotice: { assistant.speakNotice($0) }
+        )
         do {
             pairedHost = try HostStore.load()
         } catch {
@@ -41,6 +48,12 @@ final class AppModel {
                 self.handle(message)
             }
         }
+        if assistant.isEnabled { glasses.setActive(true) }
+    }
+
+    func setAssistantEnabled(_ on: Bool) {
+        assistant.setEnabled(on)
+        glasses.setActive(on)
     }
 
     func handleIncomingURL(_ url: URL) {
