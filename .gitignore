@@ -1,0 +1,5 @@
+node_modules/
+ios/*.xcodeproj
+ios/build/
+*.ipa
+.DS_Store
