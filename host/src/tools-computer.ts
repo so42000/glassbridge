@@ -44,7 +44,7 @@ const WINDOWS_KEYS: Record<MediaCommand, { key: number; n: number }> = {
 };
 
 /** First installed screenshot tool, with the arguments that go before the output path. */
-const LINUX_SCREENSHOT_TOOLS: Array<[string, string[]]> = [
+export const LINUX_SCREENSHOT_TOOLS: Array<[string, string[]]> = [
   ["spectacle", ["-b", "-n", "-f", "-o"]],
   ["gnome-screenshot", ["-f"]],
   ["grim", []],
