@@ -1,6 +1,7 @@
 name: host
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "host/**"
