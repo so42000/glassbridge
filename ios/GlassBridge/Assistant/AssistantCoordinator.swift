@@ -13,6 +13,8 @@ final class AssistantCoordinator {
     private let earcons = EarconPlayer()
     private let listener = SpeechListener()
     private let tts = Speaker()
+    private let notifications: NotificationRouter
+    private let executor: ActionExecutor
 
     private static let transcriptLimit = 50
     private static let enabledKey = "assistantEnabled"
@@ -24,6 +26,12 @@ final class AssistantCoordinator {
 
     init(bridge: BridgeClient) {
         self.bridge = bridge
+        let notifications = NotificationRouter()
+        self.notifications = notifications
+        executor = ActionExecutor(notifications: notifications)
+        notifications.onVerdict = { [weak self] id, allow in self?.answer(id, allow: allow) }
+        notifications.onActionTapped = { [weak self] json in Task { await self?.executor.runTapped(json) } }
+        notifications.start()
         tts.onFinish = { [weak self] in self?.feed(.speechFinished) }
         listener.onFinal = { [weak self] text in self?.feed(.transcript(text)) }
         if UserDefaults.standard.bool(forKey: Self.enabledKey) {
@@ -58,8 +66,11 @@ final class AssistantCoordinator {
         case .error(let text):
             record(.error, text)
         case .permissionRequest(let request):
+            notifications.postPermission(request)
             feed(.permission(request))
-        case .welcome, .ack, .action:
+        case .action(let action):
+            Task { await self.runAction(action) }
+        case .welcome, .ack:
             break
         }
     }
@@ -97,7 +108,7 @@ final class AssistantCoordinator {
             let id = UUID().uuidString
             Task { await self.deliver(.utterance(id: id, text: text)) }
         case .sendVerdict(let id, let allow):
-            Task { await self.deliver(.verdict(requestId: id, behavior: allow ? .allow : .deny)) }
+            sendVerdict(id, allow: allow)
         case .speak(let text):
             tts.speak(text)
         case .earcon(.listen):
@@ -139,6 +150,25 @@ final class AssistantCoordinator {
         } catch {
             record(.error, "Message not sent: \(error)")
         }
+    }
+
+    /// Resolves a permission request from its card or notification; the reducer drops it from pending.
+    func answer(_ requestId: String, allow: Bool) {
+        sendVerdict(requestId, allow: allow)
+        feed(.resolvedElsewhere(requestId))
+    }
+
+    private func sendVerdict(_ requestId: String, allow: Bool) {
+        notifications.removePermission(requestId)
+        Task { await self.deliver(.verdict(requestId: requestId, behavior: allow ? .allow : .deny)) }
+    }
+
+    private func runAction(_ action: PhoneAction) async {
+        let result = await executor.execute(action)
+        if result.status == .failed {
+            record(.error, result.message)
+        }
+        await deliver(.actionResult(id: action.id, status: result.status, message: result.message))
     }
 
     private func attempt(_ body: () throws -> Void) {

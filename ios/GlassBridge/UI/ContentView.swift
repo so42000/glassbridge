@@ -21,6 +21,30 @@ struct ContentView: View {
                     }
                     .disabled(!model.assistant.isEnabled)
                 }
+                if !model.assistant.state.pending.isEmpty {
+                    Section("Approvals") {
+                        ForEach(model.assistant.state.pending, id: \.requestId) { request in
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(request.toolName).font(.headline)
+                                Text(request.description)
+                                Text(request.inputPreview)
+                                    .font(.caption.monospaced())
+                                    .lineLimit(6)
+                                    .foregroundStyle(.secondary)
+                                HStack {
+                                    Button("Approve") {
+                                        model.assistant.answer(request.requestId, allow: true)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    Button("Deny", role: .destructive) {
+                                        model.assistant.answer(request.requestId, allow: false)
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                            }
+                        }
+                    }
+                }
                 if let errorMessage = model.errorMessage {
                     Section {
                         Text(errorMessage).foregroundStyle(.red)
