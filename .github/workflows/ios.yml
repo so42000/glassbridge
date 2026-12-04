@@ -19,3 +19,36 @@ jobs:
         run: sudo xcode-select -s /Applications/Xcode_26.6.app
       - name: Test GlassBridgeKit
         run: swift test --package-path ios/GlassBridgeKit
+
+  build:
+    needs: kit-tests
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select Xcode 26.6
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate --spec ios/project.yml
+      - name: Build unsigned app
+        run: >
+          xcodebuild -project ios/GlassBridge.xcodeproj -scheme GlassBridge
+          -configuration Release -sdk iphoneos -destination 'generic/platform=iOS'
+          -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+          CODE_SIGN_IDENTITY="" build
+      - name: Package unsigned IPA
+        run: |
+          cd ios/build/Build/Products/Release-iphoneos
+          mkdir Payload
+          cp -R GlassBridge.app Payload/
+          zip -qry GlassBridge-unsigned.ipa Payload
+          shasum -a 256 GlassBridge-unsigned.ipa > GlassBridge-unsigned.ipa.sha256
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: GlassBridge-unsigned-ipa
+          path: |
+            ios/build/Build/Products/Release-iphoneos/GlassBridge-unsigned.ipa
+            ios/build/Build/Products/Release-iphoneos/GlassBridge-unsigned.ipa.sha256
+          retention-days: 30

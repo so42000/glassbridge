@@ -1,0 +1,33 @@
+name: GlassBridge
+options:
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  MetaWearablesDAT:
+    url: https://github.com/meta/meta-wearables-dat-ios
+    exactVersion: 1.1.0
+  GlassBridgeKit:
+    path: GlassBridgeKit
+targets:
+  GlassBridge:
+    type: application
+    platform: iOS
+    sources:
+      - GlassBridge
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.glassbridge.app
+        SWIFT_VERSION: "6.0"
+        INFOPLIST_FILE: GlassBridge/Info.plist
+    dependencies:
+      - package: MetaWearablesDAT
+        product: MWDATCore
+      - package: MetaWearablesDAT
+        product: MWDATInputs
+      - package: GlassBridgeKit
+        product: GlassBridgeKit
+schemes:
+  GlassBridge:
+    build:
+      targets:
+        GlassBridge: all
