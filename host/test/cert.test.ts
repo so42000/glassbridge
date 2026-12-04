@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { X509Certificate, createPrivateKey } from "node:crypto";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,7 +7,9 @@ import tls from "node:tls";
 import { fingerprintOfPem, generateCert, loadOrCreateCert } from "../src/cert";
 
 const home = mkdtempSync(path.join(tmpdir(), "gb-cert-"));
-process.env.GLASSBRIDGE_HOME = home;
+beforeAll(() => {
+  process.env.GLASSBRIDGE_HOME = home;
+});
 afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 describe("generateCert", () => {
