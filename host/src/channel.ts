@@ -17,6 +17,9 @@ import { OpenRequests } from "./permissions";
 import { parsePhoneMessage } from "./protocol";
 import { ensureDir, loadConfig, statePath } from "./paths";
 import { AuthLimiter } from "./ratelimit";
+import { inputSchemaOf, toolText } from "./tool-result";
+import { callPhoneTool, phoneTools } from "./tools-phone";
+import { computerTools, runComputerTool } from "./tools-computer";
 
 const HOST_DIR = resolve(import.meta.dir, "..");
 const INBOX_TTL_MS = 24 * 60 * 60_000;
@@ -53,10 +56,6 @@ function bearerToken(req: Request): string | null {
   return /^Bearer (.+)$/.exec(header)?.[1] ?? null;
 }
 
-function toolText(text: string, isError = false) {
-  return { content: [{ type: "text" as const, text }], isError };
-}
-
 async function main(): Promise<void> {
   const { port, bind } = loadConfig();
   const tls = await loadOrCreateCert();
@@ -82,13 +81,18 @@ async function main(): Promise<void> {
       {
         name: "reply",
         description: "Speak a short reply to the user on their glasses.",
-        inputSchema: { type: "object" as const, ...z.toJSONSchema(ReplyArgs) },
+        inputSchema: inputSchemaOf(ReplyArgs),
       },
+      ...phoneTools,
+      ...computerTools,
     ],
   }));
 
   mcp.setRequestHandler(CallToolRequestSchema, async (req) => {
-    if (req.params.name !== "reply") return toolText(`unknown tool ${req.params.name}`, true);
+    const { name } = req.params;
+    if (name.startsWith("phone_")) return callPhoneTool(link, name, req.params.arguments);
+    if (name.startsWith("computer_")) return runComputerTool(name, req.params.arguments);
+    if (name !== "reply") return toolText(`unknown tool ${name}`, true);
     const args = ReplyArgs.safeParse(req.params.arguments);
     if (!args.success) return toolText(`invalid arguments: ${args.error.message}`, true);
     const sent = link.send({ type: "reply", id: randomUUID(), text: args.data.text });

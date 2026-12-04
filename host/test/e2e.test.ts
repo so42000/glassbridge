@@ -6,11 +6,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { z } from "zod";
 import { BunWebSocket } from "../src/ws";
+import { addDevice } from "../src/devices";
 
 const home = mkdtempSync(join(tmpdir(), "gb-e2e-"));
 process.env.GLASSBRIDGE_HOME = home;
-
-const { addDevice } = await import("../src/devices");
 
 /** Records every item pushed; `until` resolves as soon as a matching item exists, so tests never sleep. */
 class Mailbox<T> {
@@ -201,5 +200,58 @@ describe("GlassBridge channel end to end", () => {
     expect(closed.code).toBe(4000);
     expect(closed.reason).toBe("replaced");
     second.ws.close(1000);
+    await second.closed;
+  });
+
+  test("(i) tools/list exposes all 13 tools; call and sms require user interaction", async () => {
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name).sort()).toEqual(
+      [
+        "reply",
+        "phone_open_url",
+        "phone_call",
+        "phone_send_sms",
+        "phone_navigate",
+        "phone_set_alarm",
+        "phone_set_timer",
+        "phone_music",
+        "phone_flashlight",
+        "computer_open",
+        "computer_media",
+        "computer_screenshot",
+        "computer_lock",
+      ].sort(),
+    );
+    const meta = (name: string) => tools.find((t) => t.name === name)?._meta;
+    expect(meta("phone_call")?.["anthropic/requiresUserInteraction"]).toBe(true);
+    expect(meta("phone_send_sms")?.["anthropic/requiresUserInteraction"]).toBe(true);
+  });
+
+  test("(j) a phone tool forwards an action and reports pending_user_tap", async () => {
+    const phone = await helloPhone();
+    const call = client.callTool({ name: "phone_set_timer", arguments: { seconds: 300 } });
+
+    const action = await phone.inbox.until((m) => m.type === "action" && m.name === "set_timer");
+    expect(action.args).toEqual({ seconds: 300 });
+    phone.ws.send(JSON.stringify({ type: "action_result", id: action.id, status: "pending_user_tap", message: "" }));
+
+    expect(await textOf(await call)).toMatch(/^pending_user_tap: /);
+    phone.ws.close(1000);
+    await phone.closed;
+  });
+
+  test("(k) an invalid phone number is rejected without sending an action", async () => {
+    const phone = await helloPhone();
+    const result = await client.callTool({ name: "phone_call", arguments: { number: "abc" } });
+    expect(result.isError).toBe(true);
+    expect(phone.inbox.items.some((m) => m.type === "action")).toBe(false);
+    phone.ws.close(1000);
+    await phone.closed;
+  });
+
+  test("(l) with no phone connected a phone tool reports it is not connected", async () => {
+    const result = await client.callTool({ name: "phone_music", arguments: { command: "play" } });
+    expect(result.isError).toBe(true);
+    expect(await textOf(result)).toBe("Phone is not connected to GlassBridge.");
   });
 });
