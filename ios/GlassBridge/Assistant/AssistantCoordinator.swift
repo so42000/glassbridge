@@ -50,11 +50,9 @@ final class AssistantCoordinator {
         feed(.trigger)
     }
 
-    /// Speaks a status notice while idle; the speech-finished path then re-arms audio.
+    /// Speaks a status notice in turn: at once when idle, otherwise after the current speech.
     func speakNotice(_ text: String) {
-        guard isEnabled, case .idle = state.mode else { return }
-        attempt { try audio.set(.speaking) }
-        tts.speak(text)
+        feed(.notice(text))
     }
 
     /// Applies one inbound bridge message to the assistant.

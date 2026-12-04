@@ -1,5 +1,6 @@
 import Foundation
 import UserNotifications
+import GlassBridgeKit
 
 /// Posts GlassBridge notifications and routes their taps: permission verdicts and pending phone actions.
 @MainActor
@@ -35,7 +36,7 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     func postPermission(_ request: PermissionRequest) {
         let content = UNMutableNotificationContent()
         content.title = "Claude wants to…"
-        content.body = request.description
+        content.body = promptSummary(request)
         content.categoryIdentifier = Category.permission
         content.userInfo = ["requestId": request.requestId]
         let notification = UNNotificationRequest(identifier: "perm-\(request.requestId)", content: content, trigger: nil)

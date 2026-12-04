@@ -1,50 +1,106 @@
 import Foundation
 
 private let maxSpokenField = 120
-private let elision = "⋯"
 
 /// One spoken sentence that asks the user to approve or deny a Claude Code tool call.
 public func spokenPrompt(_ request: PermissionRequest) -> String {
-    let tool = request.toolName.components(separatedBy: "__").last ?? request.toolName
-    let sentence: String
-    switch tool {
-    case "Bash":
-        let command = field("command", in: request.inputPreview) ?? request.description
-        sentence = "Claude wants to run this command: \(clip(command))."
-    case "phone_send_sms":
-        let to = field("to", in: request.inputPreview) ?? "someone"
-        let body = field("body", in: request.inputPreview) ?? ""
-        sentence = "Claude wants to text \(clip(to)): \(clip(body))."
-    case "phone_set_timer":
-        let seconds = Int(field("seconds", in: request.inputPreview) ?? "") ?? 0
-        sentence = "Claude wants to set a timer for \(duration(seconds))."
-    default:
-        sentence = "Claude wants permission: \(request.description)."
-    }
-    return "\(sentence) Say approve or deny."
+    "Claude wants to \(promptSummary(request)). Say approve or deny."
 }
 
-/// Reads one field from the JSON preview. A truncated preview is scanned as raw text instead.
-private func field(_ key: String, in preview: String) -> String? {
-    if let data = preview.data(using: .utf8),
-       let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-    {
-        if let text = object[key] as? String { return text }
-        if let number = object[key] as? NSNumber { return number.stringValue }
+/// What the tool call will do, phrased to follow "Claude wants to". The notification body shows this too.
+public func promptSummary(_ request: PermissionRequest) -> String {
+    let tool = request.toolName.components(separatedBy: "__").last ?? request.toolName
+    let preview = Preview(request.inputPreview)
+    return knownSummary(tool, request, preview) ?? "use \(tool): \(clip(request.description))"
+}
+
+/// Nil when the tool has no dedicated wording, or when the fields it needs are unreadable.
+private func knownSummary(_ tool: String, _ request: PermissionRequest, _ preview: Preview) -> String? {
+    switch tool {
+    case "phone_call":
+        return preview.spoken("number").map { "call \($0)" }
+    case "phone_send_sms":
+        guard let to = preview.spoken("to") else { return nil }
+        return "text \(to): \(preview.spoken("body") ?? "")"
+    case "phone_open_url":
+        return linkTarget(preview.value("url")).map { "open \($0)" }
+    case "phone_navigate":
+        return preview.spoken("destination").map { "start directions to \($0)" }
+    case "phone_set_alarm":
+        return preview.spoken("time").map { "set an alarm for \($0)" }
+    case "phone_set_timer":
+        return preview.integer("seconds").map { "set a timer for \(duration($0))" }
+    case "phone_music":
+        return preview.spoken("command").map { "\($0) Apple Music" }
+    case "phone_flashlight":
+        return preview.flag("on").map { $0 ? "turn the flashlight on" : "turn the flashlight off" }
+    case "computer_media":
+        return preview.spoken("command").map { command in "press \(command.replacing("_", with: " ")) on your computer" }
+    case "computer_screenshot":
+        return "take a screenshot of your computer"
+    case "computer_lock":
+        return "lock your computer"
+    case "computer_open":
+        return preview.spoken("target").map { "open \($0) on your computer" }
+    case "Bash", "PowerShell":
+        if request.description == "Run shell command", let command = preview.spoken("command") {
+            return "run this command: \(command)"
+        }
+        return "run a command: \(clip(request.description))"
+    case "Write", "Edit":
+        return preview.value("file_path").map { "edit the file \(clip(lastComponent($0)))" }
+    default:
         return nil
     }
-    guard let keyRange = preview.range(of: "\"\(key)\"") else { return nil }
-    let rest = preview[keyRange.upperBound...].drop { $0 == " " }
-    guard rest.first == ":" else { return nil }
-    let value = rest.dropFirst().drop { $0 == " " }
-    if value.first == "\"" {
-        return quotedText(value.dropFirst())
-    }
-    let digits = value.prefix { $0.isNumber }
-    return digits.isEmpty ? nil : String(digits)
 }
 
-/// Text up to the closing quote, or up to the elision marker when the preview was cut short.
+/// The tool's `input_preview`: parsed as JSON, or scanned as raw text when it is not valid JSON.
+private struct Preview {
+    private let raw: String
+    private let object: [String: Any]?
+
+    init(_ raw: String) {
+        self.raw = raw
+        object = raw.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+
+    /// A string or number field, clipped for speech.
+    func spoken(_ key: String) -> String? {
+        value(key).map(clip)
+    }
+
+    /// A string or number field, unclipped.
+    func value(_ key: String) -> String? {
+        guard let object else { return scanned(key) }
+        if let text = object[key] as? String { return text }
+        return (object[key] as? NSNumber)?.stringValue
+    }
+
+    func integer(_ key: String) -> Int? {
+        guard let object else { return value(key).flatMap { Int($0) } }
+        return (object[key] as? NSNumber)?.intValue
+    }
+
+    func flag(_ key: String) -> Bool? {
+        guard let object else { return nil }
+        return object[key] as? Bool
+    }
+
+    /// Finds `"key": "text"` or `"key": 123` in a preview that is not valid JSON.
+    private func scanned(_ key: String) -> String? {
+        guard let keyRange = raw.range(of: "\"\(key)\"") else { return nil }
+        let rest = raw[keyRange.upperBound...].drop(while: { $0 == " " })
+        guard rest.first == ":" else { return nil }
+        let remainder = rest.dropFirst().drop(while: { $0 == " " })
+        if remainder.first == "\"" {
+            return quotedText(remainder.dropFirst())
+        }
+        let digits = remainder.prefix(while: { $0.isNumber })
+        return digits.isEmpty ? nil : String(digits)
+    }
+}
+
+/// Text up to the closing quote, or to the end of a preview that stops early.
 private func quotedText(_ body: Substring) -> String {
     var result = ""
     var escaped = false
@@ -60,7 +116,17 @@ private func quotedText(_ body: Substring) -> String {
             result.append(character)
         }
     }
-    return result.components(separatedBy: elision).first?.trimmingCharacters(in: .whitespaces) ?? ""
+    return result
+}
+
+/// The host, or the scheme when there is no host. Nil when the link does not parse.
+private func linkTarget(_ raw: String?) -> String? {
+    guard let raw, let url = URL(string: raw), let target = url.host ?? url.scheme else { return nil }
+    return clip(target)
+}
+
+private func lastComponent(_ path: String) -> String {
+    path.split { $0 == "/" || $0 == "\\" }.last.map(String.init) ?? path
 }
 
 private func clip(_ text: String) -> String {

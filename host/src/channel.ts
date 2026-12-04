@@ -156,7 +156,7 @@ async function main(): Promise<void> {
               });
               return;
             case "utterance":
-              if (process.env.GLASSBRIDGE_DEBUG === "1") log(`utterance ${msg.id}: ${msg.text}`);
+              log(process.env.GLASSBRIDGE_DEBUG === "1" ? `utterance ${msg.id}: ${msg.text}` : `utterance ${msg.id}: ${msg.text.length} chars`);
               await mcp.notification({
                 method: "notifications/claude/channel",
                 params: {

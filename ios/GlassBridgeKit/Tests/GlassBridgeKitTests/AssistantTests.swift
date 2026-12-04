@@ -154,4 +154,24 @@ private let prompt = sampleRequest("abcde")
         #expect(reduce(&state, .resolvedElsewhere("abcde")) == [.stopSpeaking])
         #expect(state.mode == .idle)
     }
+
+    @Test func noticeWhileIdleSpeaksAtOnce() {
+        var state = idleState()
+        #expect(reduce(&state, .notice("Paused")) == [.speak(speakable("Paused"))])
+        #expect(state.mode == .speaking(.notice("Paused")))
+    }
+
+    @Test func noticeWaitsForCurrentSpeech() {
+        var state = idleState()
+        _ = run(&state, [.reply("Hello")])
+        #expect(reduce(&state, .notice("Paused")).isEmpty)
+        #expect(state.queue == [.notice("Paused")])
+        #expect(reduce(&state, .speechFinished) == [.speak(speakable("Paused"))])
+    }
+
+    @Test func noticeWhileOffIsDropped() {
+        var state = AssistantState()
+        #expect(reduce(&state, .notice("Paused")).isEmpty)
+        #expect(state.queue.isEmpty)
+    }
 }

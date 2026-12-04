@@ -75,7 +75,7 @@ Enable Meta AI › Settings › glasses › Developer Mode. Then open GlassBridg
 
 ## Away from home (optional)
 
-Put the PC and the iPhone on the same Tailscale tailnet, then run `bun run pair` again so the QR includes the `100.x` address. This path is untested. Tailscale addresses are not covered by `NSAllowsLocalNetworking`, so iOS may reject the connection. See the assumptions in the plan.
+Put the PC and the iPhone on the same Tailscale tailnet, then run `bun run pair` again so the QR includes the `100.x` address. This path is untested. Tailscale addresses are not covered by `NSAllowsLocalNetworking`, so iOS may reject the connection.
 
 ## Limits
 

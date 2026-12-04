@@ -4,8 +4,8 @@ public enum Verdict: Equatable, Sendable {
     case unknown
 }
 
-private let allowWords: Set<String> = ["approve", "approved", "allow", "yes", "yeah", "ok", "okay", "sure", "confirm"]
-private let denyWords: Set<String> = ["deny", "denied", "reject", "no", "nope", "dont", "don't", "cancel", "stop", "never"]
+private let allowWords: Set<String> = ["approve", "approved", "allow", "yes", "yeah", "yep", "sure"]
+private let denyWords: Set<String> = ["deny", "denied", "no", "nope", "cancel", "stop", "don't", "dont"]
 
 /// Reads a spoken answer to a permission prompt. Anything that names both sides, or neither, is unknown.
 public func parseVerdict(_ text: String) -> Verdict {

@@ -35,6 +35,7 @@ public enum AssistantEvent: Equatable, Sendable {
     /// Final transcript. Empty means nothing was heard.
     case transcript(String)
     case reply(String)
+    case notice(String)
     case permission(PermissionRequest)
     case speechFinished
     case resolvedElsewhere(String)
@@ -64,6 +65,8 @@ public func reduce(_ state: inout AssistantState, _ event: AssistantEvent) -> [A
         return heard(&state, text)
     case .reply(let text):
         return deliver(&state, .reply(text))
+    case .notice(let text):
+        return notice(&state, text)
     case .permission(let request):
         return permission(&state, request)
     case .speechFinished:
@@ -129,6 +132,11 @@ private func deliver(_ state: inout AssistantState, _ item: Speakable) -> [Assis
     }
     state.mode = .speaking(item)
     return [.speak(text(of: item))]
+}
+
+private func notice(_ state: inout AssistantState, _ text: String) -> [AssistantEffect] {
+    guard state.mode != .off else { return [] }
+    return deliver(&state, .notice(text))
 }
 
 private func permission(_ state: inout AssistantState, _ request: PermissionRequest) -> [AssistantEffect] {
