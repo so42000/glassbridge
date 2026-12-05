@@ -142,10 +142,13 @@ final class SpeechListener {
 
     private func installTap(_ request: SFSpeechAudioBufferRecognitionRequest) {
         let format = engine.inputNode.outputFormat(forBus: 0)
+        engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: format, block: Self.tapBlock(request))
+    }
+
+    /// The tap runs on the audio render thread. Built in a nonisolated context so it does not inherit MainActor isolation.
+    private nonisolated static func tapBlock(_ request: SFSpeechAudioBufferRecognitionRequest) -> AVAudioNodeTapBlock {
         nonisolated(unsafe) let sink = request
-        engine.inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-            sink.append(buffer)
-        }
+        return { buffer, _ in sink.append(buffer) }
     }
 
     /// The route change restarts the engine with a new format; reinstall the tap.
