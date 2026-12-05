@@ -36,11 +36,14 @@ final class GlassesController {
     private var inputsTask: Task<Void, Never>?
     private var retryTask: Task<Void, Never>?
     private var errorToken: AnyListenerToken?
+    private var deviceSelector: AutoDeviceSelector?
+    private var deviceWaitTask: Task<Void, Never>?
 
     init(isConfigured: Bool, onTrigger: @escaping () -> Void, onNotice: @escaping (String) -> Void) {
         self.onTrigger = onTrigger
         self.onNotice = onNotice
         if isConfigured {
+            deviceSelector = AutoDeviceSelector(wearables: Wearables.shared)
             observeRegistration()
         } else {
             registration = "Unavailable"
@@ -114,10 +117,28 @@ final class GlassesController {
     }
 
     private func openSession(isRetry: Bool) {
+        guard active, isRegistered, session == nil, deviceWaitTask == nil, let selector = deviceSelector else { return }
+        sessionState = "Waiting for glasses"
+        // createSession throws noEligibleDevice until the glasses report active, so wait for one first.
+        deviceWaitTask = Task {
+            var sawDevice = false
+            for await device in selector.activeDeviceStream() {
+                if device != nil {
+                    sawDevice = true
+                    break
+                }
+            }
+            guard sawDevice, !Task.isCancelled else { return }
+            self.deviceWaitTask = nil
+            self.startSession(selector, isRetry: isRetry)
+        }
+    }
+
+    private func startSession(_ selector: AutoDeviceSelector, isRetry: Bool) {
         guard active, isRegistered, session == nil else { return }
         do {
             let created = try Wearables.shared.createSession(
-                deviceSelector: AutoDeviceSelector(wearables: Wearables.shared)
+                deviceSelector: selector
             )
             // Subscribe before start() so no state transition is missed.
             let states = created.stateStream()
@@ -249,6 +270,8 @@ final class GlassesController {
     private func closeSession(stopDevice: Bool) {
         retryTask?.cancel()
         retryTask = nil
+        deviceWaitTask?.cancel()
+        deviceWaitTask = nil
         stateTask?.cancel()
         stateTask = nil
         inputsTask?.cancel()
