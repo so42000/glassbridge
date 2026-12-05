@@ -64,7 +64,7 @@ Channels are a research preview, so this flag is required. It bypasses the chann
 
 ## Glasses
 
-Enable Meta AI › Settings › glasses › Developer Mode. Then open GlassBridge Settings and tap Register.
+Open Meta AI › Apps, find GlassBridge under Developer Mode apps, then open GlassBridge Settings and tap Register. Wait until GlassBridge shows the glasses as connected before opening a session.
 
 ## Using it
 
