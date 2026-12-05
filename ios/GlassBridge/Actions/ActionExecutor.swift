@@ -115,7 +115,7 @@ final class ActionExecutor {
         ) else {
             return (.failed, "no upcoming \(time)")
         }
-        let configuration = AlarmManager.AlarmConfiguration<EmptyMetadata>.alarm(
+        let configuration = AlarmManager.AlarmConfiguration<GlassBridgeAlarmMetadata>.alarm(
             schedule: .fixed(fireDate),
             attributes: alarmAttributes(title: label ?? "Alarm")
         )
@@ -129,7 +129,7 @@ final class ActionExecutor {
 
     private func setTimer(seconds: Int, label: String?) async -> (status: ActionStatus, message: String) {
         guard await alarmsAllowed() else { return (.failed, Self.alarmsDenied) }
-        let configuration = AlarmManager.AlarmConfiguration<EmptyMetadata>.timer(
+        let configuration = AlarmManager.AlarmConfiguration<GlassBridgeAlarmMetadata>.timer(
             duration: TimeInterval(seconds),
             attributes: alarmAttributes(title: label ?? "Timer")
         )
@@ -171,7 +171,7 @@ final class ActionExecutor {
         return state == .authorized
     }
 
-    private func alarmAttributes(title: String) -> AlarmAttributes<EmptyMetadata> {
+    private func alarmAttributes(title: String) -> AlarmAttributes<GlassBridgeAlarmMetadata> {
         let stop = AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.circle")
         let alert = AlarmPresentation.Alert(title: LocalizedStringResource(stringLiteral: title), stopButton: stop)
         return AlarmAttributes(presentation: AlarmPresentation(alert: alert), tintColor: .blue)
@@ -216,8 +216,10 @@ private enum ActionFailure: LocalizedError {
     }
 }
 
+private struct GlassBridgeAlarmMetadata: AlarmMetadata {}
+
 @MainActor
-private final class MessageComposeDelegate: NSObject, MFMessageComposeViewControllerDelegate {
+private final class MessageComposeDelegate: NSObject, @preconcurrency MFMessageComposeViewControllerDelegate {
     func messageComposeViewController(_ controller: MFMessageComposeViewController, didFinishWith result: MessageComposeResult) {
         controller.dismiss(animated: true)
     }
